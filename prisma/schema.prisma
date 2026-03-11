@@ -1,0 +1,135 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id        String   @id @default(cuid())
+  name      String
+  email     String   @unique
+  phone     String?
+  password  String
+  role      Role     @default(CUSTOMER)
+  avatar    String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  orders    Order[]  @relation("CustomerOrders")
+  driverProfile Driver?
+}
+
+model Driver {
+  id          String       @id @default(cuid())
+  userId      String       @unique
+  user        User         @relation(fields: [userId], references: [id])
+  vehicleType VehicleType
+  vehiclePlate String
+  isAvailable Boolean      @default(true)
+  currentLat  Float?
+  currentLng  Float?
+  rating      Float        @default(5.0)
+  totalTrips  Int          @default(0)
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+
+  orders      Order[]
+}
+
+model Order {
+  id              String      @id @default(cuid())
+  customerId      String
+  customer        User        @relation("CustomerOrders", fields: [customerId], references: [id])
+  driverId        String?
+  driver          Driver?     @relation(fields: [driverId], references: [id])
+  
+  pickupAddress   String
+  pickupLat       Float
+  pickupLng       Float
+  dropAddress     String
+  dropLat         Float
+  dropLng         Float
+  
+  vehicleType     VehicleType
+  status          OrderStatus @default(PENDING)
+  
+  packageWeight   Float?
+  packageDesc     String?
+  
+  baseCost        Float
+  surgeMultiplier Float       @default(1.0)
+  seasonMultiplier Float      @default(1.0)
+  totalCost       Float
+  
+  estimatedTime   Int         // minutes
+  estimatedDistance Float     // km
+  
+  paymentMethod   PaymentMethod @default(CARD)
+  paymentStatus   PaymentStatus @default(PENDING)
+  
+  createdAt       DateTime    @default(now())
+  updatedAt       DateTime    @updatedAt
+  pickedAt        DateTime?
+  deliveredAt     DateTime?
+
+  trackingEvents  TrackingEvent[]
+}
+
+model TrackingEvent {
+  id        String   @id @default(cuid())
+  orderId   String
+  order     Order    @relation(fields: [orderId], references: [id])
+  status    String
+  message   String
+  lat       Float?
+  lng       Float?
+  createdAt DateTime @default(now())
+}
+
+model PricingConfig {
+  id              String      @id @default(cuid())
+  vehicleType     VehicleType @unique
+  baseFare        Float
+  perKmRate       Float
+  perMinuteRate   Float
+  minFare         Float
+  updatedAt       DateTime    @updatedAt
+}
+
+enum Role {
+  CUSTOMER
+  DRIVER
+  ADMIN
+}
+
+enum VehicleType {
+  BIKE
+  CAR
+  TRUCK
+}
+
+enum OrderStatus {
+  PENDING
+  ACCEPTED
+  DRIVER_ASSIGNED
+  PICKED_UP
+  IN_TRANSIT
+  DELIVERED
+  CANCELLED
+}
+
+enum PaymentMethod {
+  CARD
+  CASH
+  WALLET
+}
+
+enum PaymentStatus {
+  PENDING
+  PAID
+  FAILED
+  REFUNDED
+}
